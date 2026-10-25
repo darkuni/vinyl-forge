@@ -1,0 +1,60 @@
+[package]
+name = "vinylforge"
+version = "0.1.0"
+edition = "2021"
+description = "Vinyl and tape archival suite - record, declick, split, tag"
+license = "MIT"
+
+# One self-contained .exe. All deps are pure-Rust (or statically bundled C
+# like SQLite); nothing the user has to install on Windows at runtime.
+#
+# `capture` (cpal) and `gui` (eframe) are optional features so the pure-DSP
+# core can be type-checked/tested on any box without audio or display libs.
+# The real Windows app builds with default features (both on).
+[features]
+default = ["capture", "gui"]
+capture = ["dep:cpal"]
+gui = ["dep:eframe", "dep:rfd", "dep:image"]
+
+[dependencies]
+hound = "3.5"                 # WAV read/write (pure Rust)
+realfft = "3.3"               # FFT for hiss filter / spectral view (pure Rust)
+rusqlite = { version = "0.31", features = ["bundled"] }  # SQLite compiled in
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"                  # ergonomic error handling
+crossbeam-channel = "0.5"     # lock-free comms between audio thread and UI
+cpal = { version = "0.15", optional = true }   # capture + playback; WASAPI on Windows
+rfd = { version = "0.14", optional = true }    # native file open/save dialogs
+flacenc = "0.4"               # FLAC encoding for tagged track export (pure Rust)
+metaflac = "0.2"              # read/write FLAC Vorbis-comment tags (pure Rust)
+ureq = "2.10"                 # tiny blocking HTTP client (rustls) for MusicBrainz
+rusty-chromaprint = "0.3.0"
+base64 = "0.22"
+mp3lame-encoder = "0.2.5"
+
+# Decode imported FLAC/MP3/OGG/AIFF (pure Rust, no ffmpeg).
+[dependencies.symphonia]
+version = "0.5"
+features = ["flac", "mp3", "aac", "isomp4", "ogg", "vorbis", "wav", "aiff", "pcm"]
+
+# GUI. eframe pulls egui + windowing + wgpu/glow; all compile into the exe.
+[dependencies.eframe]
+version = "0.27"
+optional = true
+
+# Decode cover-art JPEG/PNG to pixels so egui can show a thumbnail. JPEG+PNG
+# only - no need for the whole format zoo.
+[dependencies.image]
+version = "0.25"
+default-features = false
+features = ["jpeg", "png"]
+optional = true
+
+# Release profile tuned for a small, fast single binary.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

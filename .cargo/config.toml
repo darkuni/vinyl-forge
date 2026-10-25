@@ -1,0 +1,5 @@
+# Statically link the MSVC C runtime into the exe so it runs on any Windows
+# 10/11 machine with nothing installed - no Visual C++ redistributable needed.
+# The result is one self-contained .exe.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

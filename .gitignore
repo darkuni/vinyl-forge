@@ -1,0 +1,14 @@
+# Build output
+/target
+
+# AcoustID key (never commit a secret). Supply it at build time via the
+# VINYLFORGE_ACOUSTID_KEY env var, or drop it in this file next to the exe.
+acoustid.key
+
+# Local data / captures / test material
+/recordings
+*.db
+*.wav
+*.flac
+*.mp3
+!/assets/**/*.png
