@@ -1,0 +1,107 @@
+name: Release
+
+# Push a version tag (e.g. v0.1.0) to build the binaries and publish a release.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: # also runnable by hand from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: VinylForge-windows-x64.zip
+            experimental: false
+          - os: ubuntu-latest
+            asset: VinylForge-linux-x64.tar.gz
+            experimental: true # SteamOS/Linux build is a bonus, not yet tested
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libgtk-3-dev libxkbcommon-dev libwayland-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/vinylforge.exe dist/
+          Copy-Item README.md dist/
+          Compress-Archive -Path dist/* -DestinationPath ${{ matrix.asset }} -Force
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          cp target/release/vinylforge dist/
+          cp README.md dist/
+          tar czf ${{ matrix.asset }} -C dist .
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: false
+          fail_on_unmatched_files: false
+          body: |
+            VinylForge - a self-contained vinyl/tape archival app for Windows.
+            Record, clean (declick / decrackle / hiss / EQ), split into tracks,
+            tag with cover art, and export FLAC / MP3 / WAV. One `.exe`, no
+            installer, no runtime.
+
+            ## Download
+            - **Windows (x64):** `VinylForge-windows-x64.zip` - unzip and run
+              `vinylforge.exe`. Nothing else to install.
+            - **Linux (x64):** `VinylForge-linux-x64.tar.gz` - experimental and
+              untested; built for Steam Deck / SteamOS but not yet verified.
+
+            ## Identify-by-sound (optional)
+            Song identification uses the free AcoustID service, which needs an
+            API key. The released binary ships without one. To enable it, drop a
+            file named `acoustid.key` containing your key next to the exe. Every
+            other feature works without a key.
+
+            See the README for full build and usage notes.
